@@ -5,6 +5,8 @@ npm-debug.log*
 .env
 .env.*
 !.env.example
+*firebase-adminsdk*.json
+*service-account*.json
 coverage
 storage/uploads/*
 data/raw

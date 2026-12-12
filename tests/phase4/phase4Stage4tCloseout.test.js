@@ -160,8 +160,12 @@ test('Stage 4T scheduler alignment validator requires main commit, enabled task 
     enabled: true, selfTest: { ok: true } }), /scheduler operational commit/);
 });
 
-test('Stage 4T no-change validation leaves canonical and sidecar bytes unchanged', async () => {
+test('Stage 4T no-change validation leaves canonical and sidecar bytes unchanged', async (t) => {
   const before = [sha256File(CANONICAL), sha256File(SIDECAR)];
+  if (!hasReplayEvidence) {
+    t.skip('Historical replay artifacts are not available in this checkout.');
+    return;
+  }
   await loadReplay();
   assert.deepEqual([sha256File(CANONICAL), sha256File(SIDECAR)], before);
 });

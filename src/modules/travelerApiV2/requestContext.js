@@ -37,6 +37,7 @@ function sendSuccess(req, res, data, options = {}) {
 }
 
 function sendError(req, res, status, code, message, { details = [], cityId } = {}) {
+  if (status >= 500) console.error(JSON.stringify({ event: 'traveler_api_error', requestId: req.travelerApiV2?.requestId, status, code }));
   return res.status(status).json({
     ok: false,
     error: {

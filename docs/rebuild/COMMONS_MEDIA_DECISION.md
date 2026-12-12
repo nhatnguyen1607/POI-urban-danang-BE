@@ -1,0 +1,13 @@
+# Curated Commons landmark media — 2026-11-18
+
+The user's explicit request to populate the verified media registry authorizes this bounded display integration. This extends the earlier Wikidata-only decision for one curated Commons photo, not a bulk POI ingestion.
+
+- Owner/source: P. Hughes, Wikimedia Commons, File:Da Nang - Dragon Bridge.jpg, revision 1270856110. File description identifies Dragon Bridge, Da Nang; structured depicts links Dragon River Bridge. Date supplied by author: 2015 (year only).
+- License reviewed at https://commons.wikimedia.org/w/index.php?title=File:Da_Nang_-_Dragon_Bridge.jpg&oldid=1270856110 : CC BY 4.0, https://creativecommons.org/licenses/by/4.0/. Display attribution, source link, license link, and unchanged-original notice together. No endorsement claim.
+- Scope: store public metadata and original image URL in code; display original remotely. No binary cache, transformation, new canonical POI, field overwrite, paid service, model training or bulk export. API returns only these public display fields. Derived use is limited to identifying the curated landmark.
+- Identity: curated entity Q5305270; exact listed English/Vietnamese aliases plus saved coordinates within the documented bridge envelope. No fuzzy matching, nearby business association or automatic entity merge. Nonmatches and incomplete coordinates produce no media. The existing canonical catalog has no exact bridge entity; authenticated saved-stop media supports user-added landmark snapshots without altering that catalog.
+- Security: authenticated trip/option ownership checked before selecting the saved stop; private no-store response. URLs are fixed HTTPS sources; no credentials/user data sent to Commons beyond normal image request and referrer (frontend disables referrer).
+- Cost/rate: no paid API or runtime source lookup; at most one lazy image load per selected matched stop. Original is 1.35 MB; no background crawl.
+- Refresh/deletion: recheck metadata before adding/replacing entries; remove entry if rights or identity are disputed. Broken images retain attribution/source link and show an explicit failure. No freshness/current appearance claim.
+- Quality report: one manually reviewed landmark/media link; zero fuzzy matches, zero canonical merges, zero new POIs; other POIs have no approved image and remain explicitly empty. Coverage is intentionally one landmark, not the full catalog.
+- Dry run: matching/mismatch/authorization tests and desktop/mobile fixture display. Rollback: empty curated registry or disable graph flags on both FE/BE. Canonical bytes/count and production Firebase remain unchanged.

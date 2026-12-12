@@ -114,6 +114,27 @@ function savedTripPayload(title = 'Hai ngày ở Đà Nẵng') {
   };
 }
 
+test('graph disabled preserves saved-trip lifecycle and denies graph additions', { timeout: 60000 }, async () => {
+  const port = 27000 + Math.floor(Math.random() * 1000);
+  const child = spawn(process.execPath, ['src/server.js'], {
+    cwd: path.join(__dirname, '..', '..'),
+    env: { ...process.env, NODE_ENV:'test', PORT:String(port), URBANAGENT_SAVED_TRIPS_STORE:'memory', URBANAGENT_TRIP_GRAPH_ENABLED:'false', URBANAGENT_GRAPH_RAG_ENABLED:'false', URBANAGENT_POI_REPOSITORY:'' },
+    stdio:'ignore',
+  });
+  try {
+    await waitForTravelerApi(port, child);
+    const headers = authHeader('rollback-owner');
+    const saved = await requestJson({port,method:'POST',path:'/api/v2/trips',headers,body:savedTripPayload('Flag off')});
+    assert.equal(saved.statusCode,201);
+    const base = `/api/v2/trips/${saved.body.data.trip.tripId}`;
+    assert.equal((await requestJson({port,path:base,headers})).statusCode,200);
+    for (const suffix of ['/graph','/options','/stops/anything/media']) assert.equal((await requestJson({port,path:base+suffix,headers})).statusCode,404);
+    for (const suffix of ['/explain','/options','/options/optimize','/options/optimize-road','/options/anything/assess','/options/anything/apply']) assert.equal((await requestJson({port,method:'POST',path:base+suffix,headers,body:{}})).statusCode,404);
+    assert.equal((await requestJson({port,method:'PATCH',path:base,headers,body:{title:'Still editable'}})).statusCode,200);
+    assert.equal((await requestJson({port,method:'DELETE',path:base,headers})).statusCode,200);
+  } finally { await stopServer(child); }
+});
+
 test('Phase 2 Batch 5 saved trips require auth, preserve ownership, and keep preview explicit', {
   timeout: 120000,
 }, async () => {
@@ -125,6 +146,7 @@ test('Phase 2 Batch 5 saved trips require auth, preserve ownership, and keep pre
       NODE_ENV: 'test',
       PORT: String(port),
       URBANAGENT_SAVED_TRIPS_STORE: 'memory',
+      URBANAGENT_TRIP_GRAPH_ENABLED: 'true',
       URBANAGENT_POI_REPOSITORY: '',
     },
     stdio: ['ignore', 'pipe', 'pipe'],
@@ -173,6 +195,67 @@ test('Phase 2 Batch 5 saved trips require auth, preserve ownership, and keep pre
     const tripId = created.body.data.trip.tripId;
     assert.ok(tripId);
 
+    const graphPath = `/api/v2/trips/${tripId}/graph`;
+    const mediaPath = `/api/v2/trips/${tripId}/stops/anything/media`;
+    assert.equal((await requestJson({port,path:mediaPath})).statusCode,401);
+    assert.equal((await requestJson({port,path:mediaPath,headers:authHeader('user-b')})).statusCode,404);
+    const mediaTrip = await requestJson({ port, method:'POST', path:'/api/v2/trips', headers:authHeader('media-owner'), body:{ ...savedTripPayload('Media identity fixture'), preview:{stops:[{stopId:'bridge',order:1,dayNumber:1,poi:{name:'Cầu Rồng',location:{lat:16.061,lon:108.227}}}],days:[],warnings:[]} } });
+    assert.equal(mediaTrip.statusCode,201);
+    const mediaBase = `/api/v2/trips/${mediaTrip.body.data.trip.tripId}`;
+    const noAlternative = await requestJson({port,method:'POST',path:mediaBase+'/options/optimize',headers:authHeader('media-owner'),body:{}});
+    assert.equal(noAlternative.statusCode,200);
+    assert.equal(noAlternative.body.data.outcome,'insufficient_data');
+    assert.equal(noAlternative.body.data.option,null);
+    const noRoadAlternative = await requestJson({port,method:'POST',path:mediaBase+'/options/optimize-road',headers:authHeader('media-owner'),body:{}});
+    assert.equal(noRoadAlternative.statusCode,200);
+    assert.equal(noRoadAlternative.body.data.outcome,'insufficient_data');
+    assert.equal((await requestJson({port,path:mediaBase+'/options',headers:authHeader('media-owner')})).body.data.options.length,0);
+    const ownedMedia = await requestJson({port,path:mediaBase+'/stops/bridge/media',headers:authHeader('media-owner')});
+    assert.equal(ownedMedia.statusCode,200);
+    assert.equal(ownedMedia.body.data.media[0].license,'CC BY 4.0');
+    assert.match(ownedMedia.body.data.media[0].attribution,/P\. Hughes/);
+    assert.equal((await requestJson({port,path:mediaBase+'/stops/bridge/media',headers:authHeader('user-b')})).statusCode,404);
+    const mediaOption = await requestJson({port,method:'POST',path:mediaBase+'/options',headers:authHeader('media-owner'),body:{title:'Media snapshot'}});
+    assert.equal((await requestJson({port,path:mediaBase+`/stops/bridge/media?optionId=${mediaOption.body.data.option.optionId}`,headers:authHeader('media-owner')})).body.data.media.length,1);
+    assert.equal((await requestJson({port,method:'DELETE',path:mediaBase,headers:authHeader('media-owner')})).statusCode,200);
+    assert.equal((await requestJson({ port, path: graphPath })).statusCode, 401);
+    assert.equal((await requestJson({ port, path: graphPath, headers: authHeader('user-b') })).statusCode, 404);
+    const ownGraph = await requestJson({ port, path: graphPath, headers: authHeader('user-a') });
+    assert.equal(ownGraph.statusCode, 200);
+    assert.equal(ownGraph.body.data.graph.nodes[0].label, 'Hai ngày ở Đà Nẵng');
+    const explainPath = `/api/v2/trips/${tripId}/explain`;
+    assert.equal((await requestJson({ port, method: 'POST', path: explainPath, body: {} })).statusCode, 401);
+    assert.equal((await requestJson({ port, method: 'POST', path: explainPath, headers: authHeader('user-b'), body: {} })).statusCode, 404);
+    const ownExplanation = await requestJson({ port, method: 'POST', path: explainPath, headers: authHeader('user-a'), body: {} });
+    assert.equal(ownExplanation.body.data.explanation.method, 'structured_retrieval');
+    const optionsPath = `/api/v2/trips/${tripId}/options`;
+    assert.equal((await requestJson({ port, method: 'POST', path: optionsPath, headers: authHeader('user-b'), body: { title: 'Không được phép' } })).statusCode, 404);
+    const savedOption = await requestJson({ port, method: 'POST', path: optionsPath, headers: authHeader('user-a'), body: { title: 'Phương án A' } });
+    assert.equal(savedOption.statusCode, 201);
+    const assessPath = `${optionsPath}/${savedOption.body.data.option.optionId}/assess`;
+    assert.equal((await requestJson({ port, method: 'POST', path: assessPath, body: {} })).statusCode, 401);
+    assert.equal((await requestJson({ port, method: 'POST', path: assessPath, headers: authHeader('user-b'), body: {} })).statusCode, 404);
+    assert.equal((await requestJson({ port, path: optionsPath, headers: authHeader('user-a') })).body.data.options.length, 1);
+    const optionGraphPath = `${graphPath}?optionId=${savedOption.body.data.option.optionId}`;
+    assert.equal((await requestJson({ port, path: optionGraphPath, headers: authHeader('user-b') })).statusCode, 404);
+    const optionGraph = await requestJson({ port, path: optionGraphPath, headers: authHeader('user-a') });
+    assert.equal(optionGraph.statusCode, 200);
+    assert.equal(optionGraph.body.data.graph.option.title, 'Phương án A');
+    const optionExplanation = await requestJson({ port, method: 'POST', path: explainPath, headers: authHeader('user-a'), body: { optionId: savedOption.body.data.option.optionId, question: 'Có bao nhiêu điểm dừng?' } });
+    assert.equal(optionExplanation.statusCode, 200);
+    assert.equal((await requestJson({ port, method: 'POST', path: explainPath, headers: authHeader('user-b'), body: { optionId: savedOption.body.data.option.optionId } })).statusCode, 404);
+    assert.equal((await requestJson({ port, path: `${graphPath}?optionId=not-found`, headers: authHeader('user-a') })).statusCode, 404);
+    const syntheticPayload = savedTripPayload('Kiểm thử phương án');
+    syntheticPayload.preview.stops = [108, 108.02, 108.01, 108.03].map((lon, index) => ({ stopId: `synthetic-${index}`, dayNumber: 1, order: index + 1, poi: { name: `Điểm ${index + 1}`, location: { lat: 16, lon } } }));
+    const syntheticTrip = await requestJson({ port, method: 'POST', path: '/api/v2/trips', headers: authHeader('user-a'), body: syntheticPayload });
+    const optimizePath = `/api/v2/trips/${syntheticTrip.body.data.trip.tripId}/options/optimize`;
+    assert.equal((await requestJson({ port, method: 'POST', path: optimizePath, headers: authHeader('user-b'), body: {} })).statusCode, 404);
+    const optimized = await requestJson({ port, method: 'POST', path: optimizePath, headers: authHeader('user-a'), body: {} });
+    assert.equal(optimized.statusCode, 201);
+    assert.equal(optimized.body.data.option.needsReplan, true);
+    assert.ok(optimized.body.data.option.preview.optimization.proposedMeters < optimized.body.data.option.preview.optimization.originalMeters);
+    assert.equal((await requestJson({ port, method: 'DELETE', path: `/api/v2/trips/${syntheticTrip.body.data.trip.tripId}`, headers: authHeader('user-a') })).statusCode, 200);
+
     const ownList = await requestJson({
       port,
       path: '/api/v2/trips',
@@ -216,6 +299,8 @@ test('Phase 2 Batch 5 saved trips require auth, preserve ownership, and keep pre
     assert.equal(updated.statusCode, 200);
     assert.equal(updated.body.data.trip.title, 'Lịch trình đã cập nhật');
     assert.deepEqual(updated.body.data.trip.excludedPoiIds, ['google_maps_1']);
+    const staleAssessment = await requestJson({ port, method: 'POST', path: assessPath, headers: authHeader('user-a'), body: {} });
+    assert.equal(staleAssessment.statusCode, 409);
 
     const userBDelete = await requestJson({
       port,

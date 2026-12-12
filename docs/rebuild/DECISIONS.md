@@ -825,3 +825,5 @@ aligned six City Pack live-baseline expectations with approved Stage4T 4173 POIs
 Canonical bytes/hash, model weights, master context, production configuration and
 deploy workflow unchanged. No deployment or remote branch deletion performed.
 PRs remain subject to verification/review and production deployment prohibition.
+
+2026-11-18: User explicitly authorized remaining Graph MVP implementation and verified media registry. Bounded one-photo Commons display decision: COMMONS_MEDIA_DECISION.md; no canonical ingestion. Preview selected options on their own map; retain editor until reviewed apply. Feature defaults unchanged; flag-off acceptance documented in GRAPH_MVP_ACCEPTANCE.md.

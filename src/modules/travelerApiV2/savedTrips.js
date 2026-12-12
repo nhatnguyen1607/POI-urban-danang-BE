@@ -14,6 +14,32 @@ const memoryTrips = new Map();
 function nowIso() {
   return new Date().toISOString();
 }
+function nextIso(previous) {
+  return new Date(Math.max(Date.now(), (Date.parse(previous) || 0) + 1)).toISOString();
+}
+function changedError() { const error = new Error('TRIP_CHANGED'); error.code = 'TRIP_CHANGED'; error.status = 409; return error; }
+async function writeIfUnchanged(tripId, ownerId, expected, update) {
+  if (useMemoryStore()) {
+    const current = memoryTrips.get(tripId);
+    if (!current || current.ownerId !== ownerId || timestampToIso(current.updatedAt) !== expected) throw changedError();
+    memoryTrips.set(tripId, update);
+  } else {
+    const db = getStore(), ref = db.collection(COLLECTION).doc(tripId);
+    await db.runTransaction(async tx => {
+      const current = await tx.get(ref);
+      if (!current.exists || current.data().ownerId !== ownerId || timestampToIso(current.data().updatedAt) !== expected) throw changedError();
+      tx.set(ref, update);
+    });
+  }
+  return serializeTrip(tripId, update);
+}
+function applyMemoryOption(ownerId, tripId, expected, preview) {
+  const current = memoryTrips.get(tripId);
+  if (!current || current.ownerId !== ownerId || timestampToIso(current.updatedAt) !== expected) throw changedError();
+  const updated = { ...current, preview, itinerary: preview.stops, warnings: preview.warnings || [], needsReplan: false, updatedAt: nextIso(expected) };
+  memoryTrips.set(tripId, updated);
+  return serializeTrip(tripId, updated);
+}
 
 function cleanString(value, max = 1200) {
   return String(value || '').trim().slice(0, max);
@@ -269,15 +295,9 @@ async function persistTrip({ tripId, trip }) {
     ...normalizeSavedTripInput(trip),
     ownerId: trip.ownerId,
     createdAt: trip.createdAt || nowIso(),
-    updatedAt: nowIso(),
+    updatedAt: nextIso(trip.updatedAt),
   };
-  if (useMemoryStore()) {
-    memoryTrips.set(tripId, update);
-    return serializeTrip(tripId, update);
-  }
-  const db = getStore();
-  await db.collection(COLLECTION).doc(tripId).set(update, { merge: false });
-  return serializeTrip(tripId, update);
+  return writeIfUnchanged(tripId, trip.ownerId, trip.updatedAt, update);
 }
 
 async function createSavedTrip({ ownerId, payload }) {
@@ -332,15 +352,9 @@ async function updateSavedTrip({ ownerId, tripId, payload }) {
     ...normalizeSavedTripInput({ ...existing, ...payload }),
     ownerId,
     createdAt: existing.createdAt || nowIso(),
-    updatedAt: nowIso(),
+    updatedAt: nextIso(existing.updatedAt),
   };
-  if (useMemoryStore()) {
-    memoryTrips.set(tripId, update);
-    return serializeTrip(tripId, update);
-  }
-  const db = getStore();
-  await db.collection(COLLECTION).doc(tripId).set(update, { merge: false });
-  return serializeTrip(tripId, update);
+  return writeIfUnchanged(tripId, ownerId, existing.updatedAt, update);
 }
 
 async function addStopToSavedTrip({ ownerId, tripId, payload = {} }) {
@@ -449,14 +463,15 @@ async function deleteSavedTrip({ ownerId, tripId }) {
   if (!existing) return false;
   if (useMemoryStore()) {
     memoryTrips.delete(tripId);
+    await require('./tripOptions').deleteTripWithOptions(ownerId, tripId);
     return true;
   }
-  const db = getStore();
-  await db.collection(COLLECTION).doc(tripId).delete();
+  await require('./tripOptions').deleteTripWithOptions(ownerId, tripId);
   return true;
 }
 
 module.exports = {
+  applyMemoryOption,
   addStopToSavedTrip,
   createSavedTrip,
   deleteSavedTrip,

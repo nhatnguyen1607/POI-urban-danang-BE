@@ -31,6 +31,7 @@ RUN npm run data:verify
 # Hugging Face Spaces chạy trên port 7860
 EXPOSE 7860
 ENV PORT=7860
+ENV NODE_ENV=production
 # Tăng timeout cho Python processes
 ENV PYTHONUNBUFFERED=1
 

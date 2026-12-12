@@ -9,6 +9,8 @@
 
 # Secrets and local runtime files
 .env
+*firebase-adminsdk*.json
+*service-account*.json
 /storage/uploads/
 /storage/feedback/
 /storage/*.log

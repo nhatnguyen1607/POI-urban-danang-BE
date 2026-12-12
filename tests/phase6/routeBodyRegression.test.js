@@ -1,5 +1,8 @@
 const assert = require('node:assert/strict');
 const { test, beforeEach, afterEach } = require('node:test');
+// Isolate authentication before server/config imports can load a local .env.
+process.env.NODE_ENV = 'test';
+process.env.URBANAGENT_SAVED_TRIPS_STORE = 'memory';
 process.env.URBANAGENT_OPERATIONAL_LOGS = 'false';
 const { osrmGuard } = require('../../src/infrastructure/external/providerGuards');
 const { fetchOSRMRoute } = require('../../src/expert_system/expert_system');

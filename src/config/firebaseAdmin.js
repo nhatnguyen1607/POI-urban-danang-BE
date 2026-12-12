@@ -3,24 +3,7 @@ const { getAuth } = require('firebase-admin/auth');
 const { getFirestore } = require('firebase-admin/firestore');
 const fs = require('fs');
 const path = require('path');
-
-function loadLocalEnv() {
-  const envPath = path.resolve(__dirname, '..', '..', '.env');
-  if (!fs.existsSync(envPath)) return;
-  const lines = fs.readFileSync(envPath, 'utf8').split(/\r?\n/);
-  lines.forEach((line) => {
-    const trimmed = line.trim();
-    if (!trimmed || trimmed.startsWith('#')) return;
-    const index = trimmed.indexOf('=');
-    if (index === -1) return;
-    const key = trimmed.slice(0, index).trim();
-    let value = trimmed.slice(index + 1).trim();
-    if ((value.startsWith('"') && value.endsWith('"')) || (value.startsWith("'") && value.endsWith("'"))) {
-      value = value.slice(1, -1);
-    }
-    if (key && process.env[key] === undefined) process.env[key] = value;
-  });
-}
+const { loadLocalEnv } = require('./loadLocalEnv');
 
 loadLocalEnv();
 
@@ -39,7 +22,7 @@ function parseServiceAccount() {
     '..',
     'poi-urban-firebase-adminsdk-fbsvc-3613b15e7b.json',
   );
-  if (fs.existsSync(localServiceAccountPath)) {
+  if (process.env.NODE_ENV !== 'test' && fs.existsSync(localServiceAccountPath)) {
     return JSON.parse(fs.readFileSync(localServiceAccountPath, 'utf8'));
   }
 
@@ -47,7 +30,13 @@ function parseServiceAccount() {
 }
 
 function initializeFirebaseAdmin() {
+  if (process.env.NODE_ENV === 'test' && process.env.URBANAGENT_SAVED_TRIPS_STORE === 'memory') return null;
   if (admin.getApps().length) return admin.getApp();
+
+  // Explicitly isolated emulator setup; never select real credentials here.
+  if (process.env.NODE_ENV === 'test' && /^demo-[a-z0-9-]+$/.test(process.env.FIREBASE_PROJECT_ID || '') && /^(localhost|127\.0\.0\.1):\d+$/.test(process.env.FIREBASE_AUTH_EMULATOR_HOST || '') && /^(localhost|127\.0\.0\.1):\d+$/.test(process.env.FIRESTORE_EMULATOR_HOST || '')) {
+    return admin.initializeApp({ projectId: process.env.FIREBASE_PROJECT_ID });
+  }
 
   const serviceAccount = parseServiceAccount();
   if (serviceAccount) {

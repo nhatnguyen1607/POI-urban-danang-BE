@@ -1788,3 +1788,84 @@ Technology inventory retained: orchestration, retrieval/recommendation/reranker,
 ## 2026-11-10 - Final PR publication and production gate
 
 GitHub CLI login completed via Windows keyring. FE PR #21 and BE PR #44 created draft then Ready for Review, MERGEABLE/CLEAN with no review requests/reviews/unresolved threads at check time. BE safe integration-ref workflow run 42798289516 SUCCESS, 38/38 tests and payload/startup/CORS validation PASS; production sync SKIPPED. OSRM branch source/tests equivalent; missing workflow invocation restored plus matrix tests. main unchanged. HF_AUTO_DEPLOY_ENABLED=true and FE main Production deployment evidence block merge without separate approval. No merge, main push, production deploy, force push or branch deletion. All 70 original branch tips unchanged; 72 current branches preserved; full-ref bundles verified under navigo-audit/backups-final-integration. Existing full local suite/lint/Functions/data results retained, no source/data/fixture changes beyond existing integration. See docs/maintenance/NAVIGO_FINAL_INTEGRATION.md for exact evidence and limits.
+# Trip graph first slice — 2026-11-10
+
+`node --test tests/phase2/tripGraph.test.js tests/phase2/phase2TravelerApiV2Batch5.test.js`: 3 passed, including unauthenticated and cross-owner graph access checks. Frontend build and scoped lint passed; visual acceptance pending.
+
+Follow-up: the same focused command passes 4 tests, including structured explanation and cross-owner explanation checks. Frontend build and scoped lint pass. Visual and live Firebase acceptance remain pending.
+
+Second follow-up: focused tests cover unsupported questions and restricted stop-count retrieval; FE production build and graph component lint pass. Desktop/mobile visual and live Firebase acceptance remain pending.
+
+Third follow-up: 7 focused BE tests pass (including ownership, options, media filter and mocked AI citation validation); FE build, graph component lint and 9 Phase 6 tests pass. Local desktop and mobile 390px demo exercised graph and option save with memory store. No live Firebase or OpenAI call; OSRM network unavailable in sandbox. No production readiness claim.
+
+2026-11-11: 8 focused BE tests pass, including mocked Gemini structured output; frontend build and scoped lint pass. Synthetic live Gemini request succeeded. FE and BE local startup and authenticated development-mode graph smoke passed. Gemini key was not found in the generated frontend bundle. Live Firebase Admin remains unverified.
+
+2026-11-11 Firebase follow-up: Firebase Admin initialization and a read-only Firestore query passed. The focused 8-test BE suite passed after isolating test mode from the local credentials and environment. A real authenticated trip persistence flow was not run.
+
+2026-11-11 GraphRAG abstention fix: 9 focused BE tests passed, including empty-answer abstention and invalid citation validation. A live synthetic six-stop Gemini retry returned the expected abstention successfully. The user's actual request was not replayed to the provider.
+
+2026-11-11 graph follow-up: 10 focused BE tests passed including option graph ownership, invalid option handling, same-day leg ordering and evidence. FE build and scoped graph lint passed. No real Firebase writes or visual acceptance were performed in this batch.
+
+2026-11-11 alternative generation: 12 focused BE tests passed, including missing coordinates, stop order, snapshot safety and ownership; FE build, scoped lint and 9 FE Phase 6 tests passed. Verified UI on desktop and 390px mobile using an isolated memory fixture. A synthetic Firestore trip and option were created, verified and deleted; real Firebase Auth HTTP flow was not exercised. OSRM was unavailable in the sandbox.
+
+2026-11-11 option explanation follow-up: 14 focused BE tests pass, covering origin-aware ordering, option explanation ownership and stale snapshot evidence. FE build and scoped lint pass. No live model call, real Firebase Auth E2E or visual acceptance was performed in this batch.
+
+
+### Graph option stop schedule (2026-11-11)
+- BE assessment and Batch 5 integration tests: 4 passed, using mocked route and authentication.
+- FE build and targeted TripOptions ESLint: passed; bundle-size warning remains.
+- Real Firebase Auth and desktop/mobile option-flow visual tests not performed in this batch.
+
+### Road options and groundedness (2026-11-11)
+- All 48 Phase 2 tests passed using test fixtures.
+- FE build and targeted lint passed.
+- Real OSRM matrix and synthetic HTTP assessment/apply passed without Firebase.
+- Desktop/mobile visual check completed against in-memory fixture; fixed missing distanceKm afterward.
+- Synthetic Gemini groundedness evaluation: 3/4 first pass, one provider error; failed case passed on retry. Small set is not a comprehensive quality evaluation.
+- Real Firebase Auth and Firestore transaction integration not run: configured project is production; staging needed.
+
+### Firebase emulator integration (2026-11-11)
+Firebase Auth and Firestore emulators passed signup, verified-token authentication, ownership denial, assessment, transaction apply, backup and restore, stale conflict, and synthetic trip cleanup. Auth and Firestore were emulated, and OSRM responses were mocked for this test; no production Firebase data was changed. A separate synthetic in-memory test used real OSRM.
+
+### Wikidata and model evaluation (2026-11-11)
+Live Wikidata city and public POI source checks passed; a distant coordinate was excluded. The expanded eight-case synthetic Gemini evaluation scored 6/8; the other two encountered provider timeout, with a subsequent retry timing out or returning MODEL_UNAVAILABLE. This small synthetic set and model-based checking are not a comprehensive groundedness guarantee. Firebase emulator concurrent apply produced one success and one conflict; backup restore succeeded.
+
+### Multi-day assessment and provider diagnostics (2026-11-12)
+- All 53 Phase 2 tests passed; frontend build and scoped lint passed.
+- Auth/Firestore Emulator passed cross-owner access, concurrent apply, stale token, backup/restore, and multi-day assumption including unknown distance (OSRM mocked).
+- Desktop/mobile browser flow passed with memory fixture; warning and unknown total verified after correction.
+- Synthetic Gemini evaluation 8/8 on rerun; live public Wikidata POI answer cited the expected Wikidata POI. Provider also returned transient errors in earlier attempts; coverage remains limited and evaluation is not an independent correctness guarantee.
+
+### Graph MVP interaction and rollback — 2026-11-18
+Implemented desktop Option/Stop/RouteLeg canvas controls, compact mobile hierarchy, day/trip collapse with retained selection, option-specific Leaflet preview, POI details and curated Commons media with license/attribution. Added authenticated saved-stop media and sanitized 5xx request-ID logs. 55 Phase 2 tests passed; focused HTTP media checks passed; Auth/Firestore Emulator rerun including graph/media ownership passed. FE build, graph/map scoped lint and 9 Phase 6 tests pass; flag-off build and browser old-flow edit/save passed. Full FE lint remains 98 existing errors/2 warnings. Canonical 4173/hash verified unchanged. See GRAPH_MVP_ACCEPTANCE.md for exact scope, changed files, rollback and remaining limits; no production write/deploy or physical-mobile certification.
+
+### Canvas connectors and missing map tiles — 2026-11-18
+Replaced reverse Bezier connectors with forward orthogonal option/day branches and vertical incoming-leg/stop chains. Fixed node heights keep anchors stable for long labels (clamped with full title). Added warm graph-paper 24px grid to desktop canvas. Updated four Leaflet tile consumers to OSM documented canonical https://tile.openstreetmap.org/{z}/{x}/{y}.png; day map reports tile errors and offers explicit retry without hiding the route. FE build and scoped graph/day-map lint passed. Browser fixture confirmed paper grid, forward chain and selected leg; OSM tile loads still failed in this environment, and the failure notice appeared. This is not proof that the user's network issue is resolved. No production data/configuration changed. Files: TripGraphCanvas.tsx, TripPreviewDayMap.tsx, PoiExperienceLayer.tsx, TravelerFullRouteModal.tsx, TravelerRouteModal.tsx. OSM policy: https://operations.osmfoundation.org/policies/tiles/.
+
+### Optimization outcomes and compact graph details — 2026-11-18
+Confirmed unauthenticated local :7860 saved-stop media request returns HTML Cannot GET (stale running backend, not a missing-photo response). Current source route remains owner-protected and requires BE restart to be served. Changed NO_IMPROVEMENT optimization responses to HTTP 200 with null option and outcome unchanged/insufficient_data based on evaluated-day count; no fake option created. Kept validation/readiness/provider errors as errors. Both optimizers accept poiSnapshot coordinates; dirty UI blocks optimization. Collapsed media, Q&A, algorithm disclosures; media fetched only when expanded, exact AI payload remains expandable before opt-in. Removed empty POI category/address/time lines. Tests: all 55 Phase 2 PASS including both optimization endpoints return 200 for ineligible fixtures and do not save an option; FE build/scoped lint PASS; browser fixture confirms compact layout and neutral insufficient-data result. No authenticated production trip data was read or written. Changed: BE tripAlternative.js, tripRoadAlternative.js, tripOptions.js, router.js, Batch5 tests; FE TripOptions.tsx, TripGraphExplorer.tsx. Remaining: restart user's old BE process; no claim of creating a better route for the user's production trip without inspecting its response/data.
+
+### DNS loopback and Gemini IPv6 diagnosis — 2026-11-18
+Read-only DNS diagnosis: tile.openstreetmap.org resolves to ::1 and 127.0.0.1 through the configured OS/router DNS; hosts contains no matching entry. This explains Chrome loopback-address-space refusal. No DNS/router/browser protection was changed and no tile proxy or IP pinning was introduced. User does not know which filtering component is active; domain resolution must be corrected at the network/filter source (or tested on another network).
+Gemini synthetic request with configured model/key timed out at 20s under default ordering; identical IPv4-first request returned HTTP200 STOP. Added networkRuntime.configureNetwork on startup (ipv4first default, URBANAGENT_DNS_RESULT_ORDER=verbatim rollback). Added distinct sanitized model configuration/access/not-found/request/incomplete diagnostics through BE and FE. Focused 16 BE tests, FE build and scoped lint PASS. Initial sandbox probe failed EACCES; subsequent approved probes ran outside sandbox. No actual user trip or credentials were printed/sent to diagnostics output. Changed: networkRuntime.js, server.js, .env.example, tripGraphRag.js, router.js, tripGraph.test.js, TripGraphExplorer.tsx.
+
+IPv4-first runtime full synthetic GraphRAG probe PASS: gemini_graph_retrieval, abstained=false, 1 cited source, model groundedness supported=true. No user trip data used. This verifies connectivity at test time, not future provider availability.
+
+### Optimization button feedback — 2026-11-18
+Replaced misleading save-button-only busy feedback with per-optimizer busy labels, nearby live progress/result/error panel and automatic reveal. Successful creation provides Xem kết quả selecting the created option; no-improvement and insufficient-data messages remain explicit. Concurrent optimize/assessment guarded; dirty editor stays blocked with guidance. Added eligible scrambled-order visual fixture with deterministic coordinate-based mocked OSRM table. Browser verified both buttons create actual options and result selection opens the road option (synthetic 6→3 km; distance 6.7→3.3 km). This is mock routing/UI evidence, not the user's trip or live routing verification. FE build and TripOptions scoped lint PASS. Changed FE TripOptions.tsx and BE tests/fixtures/optionVisualServer.js; no production data touched.
+
+
+### NaviGo branding — 2026-11-21
+- `npm.cmd run build`: PASS; existing bundle-size warning remains.
+- Focused eslint on BrandMark, Layout, admin pages, auth, dashboard, landing, trust presentation, JourneyPreloader: PASS.
+- `npm.cmd run test:phase6`: 9 passed, 0 failed.
+- `npm.cmd run lint`: 98 errors, 2 warnings; existing failures also affect RolePages, PoiExperienceLayer, UrbanAgentPage and apiClient. No lint cleanup included in this branding change.
+- Visual QA: NOT RUN; browser policy reported declined authority to open http://localhost:5173. No alternate access attempted. Source-level sizing and asset inspection only; no claim of rendered desktop/mobile verification.
+
+
+### FE branding-only GitHub publication — 2026-11-21
+User explicitly requested pushing only logo and UrbanAgent-to-NaviGo changes. Created commit 1718ad7dabe8d07bc30a6eefc6963b4f023f67c8 (18 files) on frontend main and pushed to origin/main. For mixed files, generated the index from HEAD plus name-only substitutions, preserving unrelated map, graph and API changes unstaged. Exported the exact staged snapshot to D:/NaviGo/branding-release-check and verified production build, BrandMark/Layout lint, 9 Phase 6 tests, and cached diff whitespace check. All passed (existing bundle warning remains). Local Graph/RAG, route/map and API work remains outside the commit; no BE code or production data published.
+
+
+### Functional audit and paired GitHub review branches — 2026-12-12
+Current audit: BE default 159 pass/1 skip; Phase4 253 pass/19 skip; FE build and 19 tests pass; scoped graph/map/API lint pass; full FE lint remains 98 errors/2 warnings. Auth/Firestore Emulator integration and generated-option persistence/cleanup pass. Real OSRM synthetic assess/apply/backup pass; real configured AI synthetic groundedness smoke 8/8 pass. Runtime payload production startup/CORS/auth/data checks pass. Functions TypeScript build passes with local Node24 versus declared Node22 warning. Fixed test setup and missing-history skip, enabled production mode in Docker, excluded credential JSON from build/Git, and made option Firestore diagnostic emulator-only. Canonical 4173/hash unchanged; test-generated fixture changes restored. Not 100% product/production complete: media covers one landmark, hours/traffic unknown, fresh rendered UI and production Firebase E2E not verified; HF currently sleeping. Publishing paired feature branches only; no main merge/deploy. Details: FUNCTIONAL_AUDIT_2026_12_12.md.

@@ -1,0 +1,56 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { assessOption } = require('../../src/modules/travelerApiV2/tripOptionAssessment');
+const { makeAppliedPreview, assessmentToken } = require('../../src/modules/travelerApiV2/tripOptionApply');
+const stop = (id, order, lon) => ({ stopId: id, dayNumber: 1, order, durationMinutes: 60, poi: { location: { lat: 16, lon } } });
+test('assessment preserves selected order and checks window against road travel', async () => {
+  const calls = [];
+  const route = async (...args) => { calls.push(args); return [{ distance: 1000, duration: 600 }]; };
+  const trip = { transport: 'car', request: { startLocation: { lat: 16, lon: 108 } }, dailyWindow: { startTime: '09:00', endTime: '12:00' } };
+  const result = await assessOption(trip, { preview: { stops: [stop('b', 2, 108.02), stop('a', 1, 108.01)] } }, route);
+  assert.deepEqual(result.days[0].stopIds, ['a', 'b']);
+  assert.equal(result.days[0].status, 'within_window');
+  assert.equal(result.legs.length, 2);
+  assert.deepEqual(result.schedule.map(item => [item.stopId, item.arrivalTime, item.departureTime]), [['a', '09:10', '10:10'], ['b', '10:20', '11:20']]);
+  assert.equal(result.canApply, true);
+  assert.equal(result.openingHoursVerified, false);
+  assert.equal(calls.length, 2);
+});
+test('multi-day first-stop assumption is explicit and never fabricates the missing leg', async () => {
+  const trip = { tripId:'t', updatedAt:'v1', transport:'car', dayCount:2, request:{ startLocation:{lat:16,lon:108} }, dailyWindow:{start:'09:00',end:'18:00'}, preview:{days:[{dayNumber:1},{dayNumber:2}],warnings:[]} };
+  const stops = [stop('a',1,108.01), {...stop('b',2,108.02),dayNumber:2}, {...stop('c',3,108.03),dayNumber:2}];
+  const option = { optionId:'o', preview:{stops} };
+  const route = async () => [{distance:1000,duration:600}];
+  const unknown = await assessOption(trip,option,route);
+  assert.equal(unknown.canApply,false);
+  const reviewed = await assessOption(trip,option,route,{startAtFirstStop:true});
+  assert.equal(reviewed.canApply,true);
+  assert.equal(reviewed.days[1].assumedStart,true);
+  assert.equal(reviewed.legs.find(leg=>leg.toStopId==='b').distanceMeters,null);
+  assert.notEqual(assessmentToken(trip,option,unknown),assessmentToken(trip,option,reviewed));
+  const preview = makeAppliedPreview(trip,option,reviewed);
+  assert.equal(preview.stops[1].travelFromPrevious.distanceKnown,false);
+  assert.equal(preview.stops[1].travelFromPrevious.distanceKm,null);
+  assert.equal(preview.routeSummary.totalDistanceKm,null);
+  assert.equal(preview.routeSummary.distanceFullyKnown,false);
+});
+test('assessment never treats unknown origin, walking or missing coordinates as verified', async () => {
+  const route = async () => [{ distance: 1000, duration: 600 }];
+  const option = { preview: { stops: [stop('a', 1, 108.01), stop('b', 2, 108.02)] } };
+  const partial = await assessOption({ transport: 'car', dailyWindow: { startTime: '09:00', endTime: '12:00' } }, option, route);
+  assert.equal(partial.days[0].status, 'unknown');
+  assert.ok(partial.schedule.every(item => item.arrivalTime === null && item.departureTime === null));
+  assert.equal((await assessOption({ transport: 'walk' }, option, route)).error, 'UNSUPPORTED_TRANSPORT');
+  option.preview.stops[0].poi.location.lon = '';
+  assert.equal((await assessOption({ transport: 'car' }, option, route)).error, 'MISSING_COORDINATES');
+});
+test('assessment rejects duplicate stops, invalid order and negative route measurements', async () => {
+  const trip = { transport: 'car', dayCount: 1, request: { startLocation: { lat: 16, lon: 108 } }, dailyWindow: { start: '09:00', end: '17:00' } };
+  const route = async () => [{ distance: -1, duration: 60 }];
+  const option = { preview: { stops: [stop('a', 1, 108.01), stop('a', 2, 108.02)] } };
+  assert.equal((await assessOption(trip, option, route)).error, 'INVALID_OPTION');
+  option.preview.stops[1] = stop('b', 1, 108.02);
+  assert.equal((await assessOption(trip, option, route)).error, 'INVALID_OPTION');
+  option.preview.stops[1].order = 2;
+  assert.equal((await assessOption(trip, option, route)).error, 'ROUTE_UNAVAILABLE');
+});
