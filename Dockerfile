@@ -32,6 +32,10 @@ RUN npm run data:verify
 EXPOSE 7860
 ENV PORT=7860
 ENV NODE_ENV=production
+# Deployment defaults; API keys remain in Hugging Face Secrets.
+ENV URBANAGENT_AI_PROVIDER=gemini
+ENV URBANAGENT_GEMINI_MODEL=gemini-3.5-flash-lite
+ENV URBANAGENT_GRAPH_RAG_ENABLED=true
 # Tăng timeout cho Python processes
 ENV PYTHONUNBUFFERED=1
 
