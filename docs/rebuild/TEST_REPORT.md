@@ -1884,3 +1884,22 @@ User confirmed GEMINI_API_KEY has already been added to Hugging Face Secrets. No
 
 ### Paired production Graph/RAG rollout verified — 2026-12-12
 FE production main is a088a059c2c493bde35338d9813a56a3a3b08258; Vercel deployment 8492841029 succeeded and the public alias serves Graph, Hỏi về hành trình, consent UI, optimization and explain code (UrbanAgentPage-598g3LkB.js). BE main is ecd3df4f3080f9c5b280b8bf95f0df486358a7b1; workflow run 48956002916 succeeded; HF source commit is 502a9e4f45db531dfa7bb52f876571522f9784ed. Observed the new image progress through RUNNING_BUILDING/RUNNING_APP_STARTING to RUNNING with no error. The first API request timed out during the transition; subsequent public cities request returned HTTP200 with ok=true. Docker image defaults now select Gemini, gemini-3.5-flash-lite and GraphRAG enabled; existing explicit HF variables can override image defaults. The user confirmed GEMINI_API_KEY is in HF Secrets. No secret was read/changed and no authenticated production GraphRAG question was submitted; runtime AI completion for the user's real account is not claimed. Local deployment evidence is in audit-2026-12-12/fe-production-graph.json and hf-gemini-cities.json. This documentation follow-up is pushed only to the review branch, avoiding another build for documentation alone.
+
+
+### Trip graph connectors and expanded view — 2026-12-12
+Updated FE TripGraphCanvas, TripGraphView, and TripGraphExplorer. Rounded connectors and distinct option, day, segment, and stop cards preserve route order and retain the graph-paper background. Desktop and mobile can open the graph in a viewport-sized dialog with Fit, zoom, and a close button. Native dialog handles Escape and focus return. The dialog stays open during option changes while the next snapshot loads. Segment details are visible inside the dialog.
+FE build, scoped ESLint, 19 existing tests, rendered markup checks for stop order, selection, paths, collapse and pending options, and diff whitespace checks passed. Full FE lint still reports 98 errors and 2 warnings. Desktop/mobile browser interaction was not rechecked after the localhost browser permission denial. No backend runtime or production deployment change in this batch.
+
+
+### Expanded graph release checks — 2026-12-12
+FE commit 1cc53a6ec4641e763294f1b1d5577f09b6e7f2c9 changes TripGraphCanvas, TripGraphView and TripGraphExplorer. Build, 19 existing tests, focused lint and diff whitespace checks passed. DOM simulation at desktop 1380x740 and mobile inner viewport 374x654 verified expanding, scaling to fit both axes, zoom, selecting a segment and its stop, keeping the modal open during an option fetch, applying the new display order, collapsing a day, and closing. Native browser focus and physical layout were not checked because saved browser permission blocks localhost:5173. The BE runtime was not changed. The FE feature branch was pushed for Vercel Preview while production awaits the decision about this validation gap.
+
+
+### Expanded graph on FE production — 2026-12-12
+Vercel Production deployment 8493368267 succeeded after fast-forwarding FE main to 1cc53a6ec4641e763294f1b1d5577f09b6e7f2c9. The public NaviGo route /urban-agent serves UrbanAgentPage-CwysS_ov.js with the expanded dialog and Fit controls. Production asset verification and earlier simulated desktop/mobile interaction checks passed. Visual inspection in a browser remains unverified because local browser access is blocked.
+
+
+### Close an itinerary and start a new trip — 2026-12-16
+UrbanAgentPage now shows a new-itinerary action by the trip prompt and a close action on the active saved trip. Both reset the planner and focus the empty prompt after confirmation when there are unsaved edits or a draft. The saved trip stays in the list. Closing also clears the active trip ID in session storage, so the next preview and save use the creation endpoints. A delayed graph option response updates the saved list without reopening a closed trip. Opening another saved trip protects unsaved edits and locks planner actions while loading.
+
+FE build and 19 existing tests passed. An isolated DOM interaction check covered canceling discard, closing, keeping the saved trip, ignoring a delayed graph response in the editor, refreshing the cleared session, previewing a new plan and saving it through POST. Full lint still reports the existing 98 errors and 2 warnings. Browser visual inspection and deployment were outside this local verification.
