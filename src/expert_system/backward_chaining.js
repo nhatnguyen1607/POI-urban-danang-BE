@@ -1,5 +1,9 @@
 const FuzzyLogic = require('./fuzzy_logic');
 
+function formatClock(hour, minute) {
+  return `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
+}
+
 // ============================================================================
 //  BACKWARD CHAINING INFERENCE ENGINE
 // ============================================================================
@@ -18,6 +22,7 @@ class InferenceEngine {
     const ruleTrace = [];
     const warnings = [];
     const fuzzyInsights = [];
+    const roadRules = new Map();
     
     ruleTrace.push({
       step: 'INIT',
@@ -76,7 +81,21 @@ class InferenceEngine {
           road: segment.roadName,
           label: trafficEval.label,
           score: trafficEval.score,
+          level: trafficEval.level,
         });
+
+        // Only present schedules from matching road names, including bridge/tunnel distinctions.
+        for (const rule of this.reteNetwork.matchTimeRestriction(segment.roadName, { exact: true })) {
+          if (!rule.restrictionType?.trim() || !rule.timeRanges.length) continue;
+          const road = segment.roadName.trim();
+          const restriction = rule.restrictionType.trim();
+          const key = `${road.replace(/^đường\s+/i, '').toLowerCase()}:${restriction}`;
+          const entry = roadRules.get(key) || { road, restriction, hours: new Set() };
+          for (const range of rule.timeRanges) {
+            entry.hours.add(`${formatClock(range.startHour, range.startMin)}–${formatClock(range.endHour, range.endMin)}`);
+          }
+          roadRules.set(key, entry);
+        }
       }
     }
 
@@ -86,6 +105,7 @@ class InferenceEngine {
       warnings,
       ruleTrace,
       fuzzyInsights, // Thêm insights mờ
+      roadRules: [...roadRules.values()].map(rule => ({ ...rule, hours: [...rule.hours].sort() })),
       totalRulesChecked: ruleTrace.length,
     };
   }
@@ -166,9 +186,7 @@ class InferenceEngine {
       return null;
     }
 
-    const hour = currentTime.getHours();
-    const minute = currentTime.getMinutes();
-    const currentMinutes = hour * 60 + minute;
+    const currentMinutes = FuzzyLogic.localMinutes(currentTime);
 
     for (const rule of matchingRules) {
       // Luật crisp cho cấm cứng

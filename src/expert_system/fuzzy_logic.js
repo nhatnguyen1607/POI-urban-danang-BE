@@ -6,7 +6,14 @@
 //    3. Lượng mưa từ API Thời tiết
 // ============================================================================
 
+const localClock = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+
 class FuzzyLogic {
+  static localMinutes(time) {
+    const [hour, minute] = localClock.format(time).split(':').map(Number);
+    return hour * 60 + minute;
+  }
+
   /**
    * Đánh giá mức độ ùn tắc bằng hệ mờ đa biến
    * @param {Date} currentTime
@@ -16,7 +23,7 @@ class FuzzyLogic {
    * @param {string} roadClass - 'primary' | 'secondary' | 'residential'
    */
   static evaluateTrafficCondition(currentTime, segmentId, poiDensity, weatherData = { rain_1h: 0 }, roadClass = 'secondary') {
-    const hour = currentTime.getHours() + currentTime.getMinutes() / 60;
+    const hour = this.localMinutes(currentTime) / 60;
     const rain = weatherData.rain_1h;
 
     // ===== BIẾN ĐẦU VÀO 1: Giờ cao điểm (Peak Hour) =====

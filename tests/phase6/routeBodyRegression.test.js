@@ -5,7 +5,7 @@ process.env.NODE_ENV = 'test';
 process.env.URBANAGENT_SAVED_TRIPS_STORE = 'memory';
 process.env.URBANAGENT_OPERATIONAL_LOGS = 'false';
 const { osrmGuard } = require('../../src/infrastructure/external/providerGuards');
-const { fetchOSRMRoute } = require('../../src/expert_system/expert_system');
+const { fetchOSRMRoute, FuzzyLogic } = require('../../src/expert_system/expert_system');
 const { createProviderResilience } = require('../../src/infrastructure/external/providerResilience');
 const originalFetch = global.fetch;
 const coordinates = [16, 108, 16.1, 108.1];
@@ -102,9 +102,12 @@ test('POST /api/route preserves contract, concurrent leg isolation and coordinat
   const { app } = require('../../src/server');
   const server = app.listen(0, '127.0.0.1');
   await new Promise(resolve => server.once('listening', resolve));
+  const namedSteps = ['Đường Võ Nguyên Giáp', 'Võ Nguyên Giáp', 'Võ Nguyên Giáp nối dài']
+    .map(name => ({ name, distance: 400, maneuver: { type: 'continue' } }));
+  const routeWithSteps = { ...payload, routes: [{ ...payload.routes[0], legs: [{ steps: namedSteps }] }] };
   global.fetch = async url => {
     if (url.includes('openweathermap')) return respond({ weather: [{ main: 'Clear' }] });
-    return url.includes('/108,16;') ? respond({ code: 'NoRoute', message: 'No path' }) : respond();
+    return url.includes('/108,16;') ? respond({ code: 'NoRoute', message: 'No path' }) : respond(routeWithSteps);
   };
   const post = body => originalFetch(`http://127.0.0.1:${server.address().port}/api/route`, {
     method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer regression-local' },
@@ -125,6 +128,11 @@ test('POST /api/route preserves contract, concurrent leg isolation and coordinat
     assert.equal(result.routes[0].distance, 1200);
     assert.equal(result.routes[0].duration, 180);
     assert.deepEqual(result.routes[0].route, payload.routes[0].geometry);
+    assert.equal(result.routes[0].steps.length, 3);
+    assert.deepEqual(result.routes[0].esValidation.roadRules, [{
+      road: 'Đường Võ Nguyên Giáp', restriction: 'Tốc độ tối đa 40 km/h', hours: ['05:00–07:00', '16:00–20:00'],
+    }]);
+    assert.ok(result.routes[0].esValidation.fuzzyInsights.every(item => ['cao', 'vừa', 'thấp'].includes(item.level) && Number.isFinite(item.score)));
     const invalid = await post({ origin: { lat: 91, lng: 108 }, destination: { lat: 16, lng: 108 } });
     assert.equal(invalid.status, 400);
     const missing = await post({}); assert.equal(missing.status, 400);
@@ -133,6 +141,11 @@ test('POST /api/route preserves contract, concurrent leg isolation and coordinat
     if (oldFallback === undefined) delete process.env.DISABLE_DEV_AUTH_FALLBACK; else process.env.DISABLE_DEV_AUTH_FALLBACK = oldFallback;
     await new Promise(resolve => server.close(resolve));
   }
+});
+
+test('Traffic and road-rule checks use Da Nang local time across midnight', () => {
+  assert.equal(FuzzyLogic.localMinutes(new Date('2026-12-17T10:30:00Z')), 17 * 60 + 30);
+  assert.equal(FuzzyLogic.localMinutes(new Date('2026-12-17T17:05:00Z')), 5);
 });
 
 for (const [label, code, status, expectedAttempts] of [

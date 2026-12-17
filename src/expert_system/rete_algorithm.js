@@ -96,7 +96,8 @@ class ReteNetwork {
     return null;
   }
 
-  matchTimeRestriction(roadName) {
+  matchTimeRestriction(roadName, { exact = false } = {}) {
+    if (exact) return this.alphaMemory.timeRestrictions.get(this._normalizeRoadName(roadName)) || [];
     const keys = this._findFuzzyKeys(roadName, this.alphaMemory.timeRestrictions.keys());
     const results = [];
     for (const k of keys) {
